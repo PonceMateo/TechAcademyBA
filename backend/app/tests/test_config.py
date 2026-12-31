@@ -29,6 +29,17 @@ def test_una_variable_de_entorno_se_refleja_en_la_configuracion(
     assert settings.access_token_expire_minutes == 60
 
 
+def test_url_de_neon_se_normaliza_al_driver_psycopg(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Neon/Vercel entregan `postgresql://`; sin normalizar, SQLAlchemy 2.0 pide psycopg2."""
+    monkeypatch.setenv("DATABASE_URL", "postgresql://usuario:secreto@host-pooler/db?sslmode=require")
+    monkeypatch.setenv("DATABASE_URL_UNPOOLED", "postgres://usuario:secreto@host/db")
+
+    settings = Settings(jwt_secret_key="x")
+
+    assert settings.database_url.startswith("postgresql+psycopg://usuario:")
+    assert settings.database_url_unpooled.startswith("postgresql+psycopg://usuario:")
+
+
 def test_el_nombre_de_la_variable_de_entorno_es_el_del_env_example(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

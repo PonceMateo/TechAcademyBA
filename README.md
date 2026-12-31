@@ -221,7 +221,7 @@ esos dos tipos de restricción están escritos a mano en el archivo de migració
 
 ### Migraciones automáticas en producción (D56)
 
-El job `migrations` de `.github/workflows/ci.yml` aplica `alembic upgrade head` contra Supabase
+El job `migrations` de `.github/workflows/ci.yml` aplica `alembic upgrade head` contra Neon
 en cada push a `main`, después de que pasen las dos suites. El job usa el environment
 `db-migrations`, restringido a `main` y con revisores obligatorios: cada corrida queda esperando
 aprobación manual antes de migrar. Es idempotente: sin migraciones pendientes no hace nada, y
@@ -229,8 +229,10 @@ también detecta una base que quedó atrás.
 
 Configuración, una sola vez:
 
-- Secret `SUPABASE_DATABASE_URL` cargado en el environment `db-migrations`, con el driver
-  `postgresql+psycopg://` y el pooler de sesión de Supabase (puerto 5432). Nunca en el repo.
+- Secret `DATABASE_URL_UNPOOLED` cargado en el environment `db-migrations`, con la URL **directa**
+  de Neon (sin `-pooler`) y el driver `postgresql+psycopg://` (D91). La aplicación usa en cambio
+  la `DATABASE_URL` pooled de Vercel; las migraciones nunca pasan por el pooler en modo
+  transacción. Nunca en el repo.
 - Environment `db-migrations`: restringido a `main` y con revisores obligatorios.
 
 **Regla expand/contract.** Vercel deploya en paralelo al workflow, así que una migración nueva
@@ -322,7 +324,7 @@ Si cualquiera de los dos jobs falla, el workflow queda en rojo.
 
 | Job | Qué hace |
 |---|---|
-| `backend` | Levanta PostgreSQL 16 como servicio del job, instala con `pip install -e ".[dev]"`, crea la base de pruebas y corre `ruff check .` y `pytest`. |
+| `backend` | Levanta PostgreSQL 18 como servicio del job, instala con `pip install -e ".[dev]"`, crea la base de pruebas y corre `ruff check .` y `pytest`. |
 | `frontend` | Instala con `npm ci` y corre `npm run lint`, `npm run test` y `npm run build`. |
 
 Cada job trabaja en la raíz de su contenedor (`backend/` y `frontend/`), así que los comandos son
@@ -337,7 +339,8 @@ defecto, así que el entorno levanta sin tocar nada. Para cambiar alguna: `cp .e
 
 | Variable | Qué es | Por defecto |
 |---|---|---|
-| `DATABASE_URL` | Conexión a PostgreSQL | la del contenedor `db` |
+| `DATABASE_URL` | Conexión a PostgreSQL (pooled en producción) | la del contenedor `db` |
+| `DATABASE_URL_UNPOOLED` | URL directa solo para Alembic (vacía en local) | vacío |
 | `JWT_SECRET_KEY` | Secreto de firma del token | placeholder de desarrollo |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | Vigencia del token, en minutos | `480` (ocho horas) |
 | `CORS_ORIGINS` | Orígenes del navegador permitidos, separados por coma | `http://localhost:5173` |

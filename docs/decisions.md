@@ -2789,3 +2789,45 @@ alcance de este change; queda a criterio del equipo agregarlo.
   `frontend/src/services/apiDataSource.js`, `frontend/src/services/mockDataSource.js`,
   `frontend/src/admin/TeachersPage.test.jsx`, `frontend/src/services/dataService.test.jsx`,
   `openspec/changes/estado-docente-segun-cursada`.
+
+### D91 — La base de producción es Neon: pooled para la app, directa para Alembic
+
+- **Fecha:** 2026-12-30
+- **Autor:** Mateo Ponce
+- **Contexto:** el schema `public` se copió de Supabase (PostgreSQL 17.11) a Neon (PostgreSQL
+  18.7) con `pg_dump`/`pg_restore`; en Neon están las 21 tablas y `alembic_version` coincide en
+  `0010_inscripcion_importe_base`. Esta decisión reemplaza solo la parte de proveedor/host y de
+  secret de D56; el job, el environment `db-migrations` y la regla expand/contract siguen igual.
+- **Decisión — dos URLs, como recomienda Neon:** la aplicación usa `DATABASE_URL` pooled (host
+  con `-pooler`, PgBouncer en modo transacción) y Alembic usa `DATABASE_URL_UNPOOLED` directa,
+  sin `-pooler`. El código antes no conocía la segunda variable: se agrega a
+  `app.core.config.Settings` y `backend/alembic/env.py` la prefiere, con fallback a
+  `DATABASE_URL` en local.
+- **Decisión — secret:** el job `migrations` lee el secret `DATABASE_URL_UNPOOLED` del
+  environment `db-migrations` (antes `SUPABASE_DATABASE_URL`): debe contener la URL directa de
+  Neon. El valor nunca va al repo. Cambiar el secret y redeployar en Vercel son pasos operativos
+  del operador, posteriores a este cambio de código.
+- **Decisión — prefijo del driver:** el esquema debe ser `postgresql+psycopg://`. Neon/Vercel
+  entregan `postgresql://`, que en SQLAlchemy 2.0 selecciona psycopg2 (no instalado); el
+  `Settings` normaliza `postgres://`/`postgresql://` a `postgresql+psycopg://` al leer cualquier
+  URL de base. Sin esta normalización, la URL pooled de Vercel no arranca hasta redeployar con
+  este código.
+- **Decisión — zona horaria por transacción:** el `SET TIME ZONE` de sesión del evento `connect`
+  se reemplaza por `set_config('TimeZone', ..., true)` en el evento `begin` (alcance transaccional).
+  En modo transacción la conexión vuelve al pool al cerrar cada transacción, así que el ajuste de
+  sesión no está garantizado en la siguiente y puede filtrarse a otro cliente; el local sí.
+- **Decisión — PostgreSQL 18 también en local/CI:** CI y Docker pasan de `postgres:16-alpine` a
+  `postgres:18-alpine` para probar contra el mismo mayor que producción. No se encontró SQL
+  incompatible: sin extensiones, y `num_nonnulls`, `timestamptz`, CHECKs con `CURRENT_DATE` y el
+  trigger de `audit_log` siguen vigentes en 18. Un volumen local PG16 no se migra solo: hay que
+  recrearlo o dump/restore. Además, la imagen 18 exige montar el volumen en `/var/lib/postgresql`
+  (antes `/var/lib/postgresql/data`), o el entrypoint no arranca.
+- **Decisión — sin MCP de Supabase para migraciones:** `opencode.json` no declara ningún MCP de
+  Supabase y las migraciones van solo por Alembic en el job `migrations`; no se usa ningún MCP de
+  base de datos para aplicar cambios de esquema.
+- **Límite:** los comprobantes siguen dependiendo de Supabase Storage en producción hasta el
+  cambio aparte de modo demo (`openspec/changes/comprobantes-demo-solo-lectura/`); esta decisión
+  mueve solo la base relacional. Nada en Supabase se borra ni se modifica desde este cambio.
+- **Dónde:** `backend/app/core/database.py`, `backend/app/core/config.py`,
+  `backend/alembic/env.py`, `.github/workflows/ci.yml`, `docker-compose.yml`, `.env.example`,
+  `AGENTS.md`, `README.md`.

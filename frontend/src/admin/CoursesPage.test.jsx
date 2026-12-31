@@ -1,6 +1,6 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   currentPath,
   renderAppAs,
@@ -48,6 +48,21 @@ const COLUMNAS = [
 const RUTA_CATALOGO = '/admin/cursos'
 const RUTA_CURSO = '/admin/cursos/CUR-101'
 const RUTA_CURSO_LLENO = '/admin/cursos/CUR-104'
+
+/**
+ * Reloj fijo al 2026-09-15, dentro de los períodos del ejemplo (cierran entre el 2026-11-25 y
+ * el 2026-12-17): sin esto, las comisiones del mock pasan a `Finalizada` con el calendario y
+ * los tests que las esperan `Vigente` vencen. Solo se falsifica `Date`; los timers quedan
+ * reales para userEvent/waitFor.
+ */
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-09-15T12:00:00Z'))
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 async function abrir(ruta) {
   resetDataSource()

@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import { useEffect, useState } from 'react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { API_MODE, configurarFuenteDeDatos, createDataSource } from './dataSourceFactory'
 import { createMockDataSource } from './mockDataSource'
 import {
@@ -82,7 +82,19 @@ describe('detalle del alumno (HU 64 y 61)', () => {
 
 const FUENTE_INICIAL = createDataSource({ modo: API_MODE.MOCK })
 
+/**
+ * Reloj fijo al 2026-09-15, dentro de los períodos del ejemplo (cierran entre el 2026-11-25 y
+ * el 2026-12-17): sin esto, las comisiones del mock pasan a `Finalizada` con el calendario y
+ * `cursando` deja de derivar `true` para los docentes del ejemplo. Solo se falsifica `Date`;
+ * los timers quedan reales.
+ */
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-09-15T12:00:00Z'))
+})
+
 afterEach(() => {
+  vi.useRealTimers()
   configurarFuenteDeDatos(FUENTE_INICIAL)
 })
 

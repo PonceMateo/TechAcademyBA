@@ -8,12 +8,13 @@ docentes.
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from app.models.catalogo import ZONA_HORARIA_DOMINIO
 from app.models.padron import Usuario
 from app.services import padron
 from app.tests.factories import (
@@ -357,7 +358,9 @@ def test_cursando_es_falso_cuando_todas_las_comisiones_terminaron(
         dni="30111232",
         email="rita.terminada@techacademy.invalid",
     )
-    ayer = date.today() - timedelta(days=1)
+    # La regla compara contra el día del dominio (D75), no contra el del runner: entre las
+    # 21:00 y las 23:59 BA el UTC ya cambió de día y `date.today()` daría el día siguiente.
+    ayer = datetime.now(ZONA_HORARIA_DOMINIO).date() - timedelta(days=1)
     comision = crear_comision(
         db_session,
         curso=crear_curso(db_session, nombre="Marketing Digital"),

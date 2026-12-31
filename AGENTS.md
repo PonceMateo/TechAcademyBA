@@ -85,7 +85,7 @@ Add to board, never to CSV: issue `H/U <n> · <title>` with description and acce
 
 ## Migrations
 
-If branch touches `backend/alembic/`, warn user before pushing to `main`: CI `migrations` job applies `alembic upgrade head` on Supabase production after suites pass and `db-migrations` environment approved (D56). Every new migration must be expand/contract: never delete or rename in same deploy that changes code using it.
+If branch touches `backend/alembic/`, warn user before pushing to `main`: CI `migrations` job applies `alembic upgrade head` on Neon production (direct, unpooled URL from the `DATABASE_URL_UNPOOLED` secret of the `db-migrations` environment) after suites pass and that environment is approved (D56, D91). The app runtime uses the pooled `DATABASE_URL`; migrations never go through the transaction-mode pooler. Do not use a Supabase MCP server for migrations: Alembic via the CI job is the only path. Every new migration must be expand/contract: never delete or rename in same deploy that changes code using it.
 
 ## Decisions
 
