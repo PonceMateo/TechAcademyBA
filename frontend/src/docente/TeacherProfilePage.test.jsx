@@ -1,6 +1,6 @@
 import { cleanup, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   DEMO_PASSWORD,
   accountForRole,
@@ -36,6 +36,21 @@ async function entrar(ruta = '/docente/perfil') {
   // verdad a que el perfil se haya cargado.
   await screen.findByDisplayValue('profe.martin@techacademy.invalid')
 }
+
+/**
+ * Reloj fijo al 2026-09-15, dentro de los períodos del ejemplo (cierran entre el 2026-11-25 y
+ * el 2026-12-17): sin esto, CUR-101 pasa a `Finalizada` con el calendario y el test que la
+ * espera `Vigente` vence. Solo se falsifica `Date`; los timers quedan reales. Este hook va
+ * antes que el de `entrar` para que la pantalla ya nazca con el reloj fijo.
+ */
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-09-15T12:00:00Z'))
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 // La flecha es necesaria: `beforeEach(entrar)` le pasaría a `entrar` el contexto del test como ruta.
 beforeEach(() => entrar())

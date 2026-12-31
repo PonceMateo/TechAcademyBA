@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderAppAs, resetDataSource, stubBackend, stubDataSource } from '../test/support'
 
 /**
@@ -70,6 +70,22 @@ function docenteDePrueba(id, nombre) {
     comisiones_asignadas: 0,
   }
 }
+
+/**
+ * Reloj fijo al 2026-09-15, dentro de los períodos del ejemplo (cierran entre el 2026-11-25 y
+ * el 2026-12-17): sin esto, las comisiones del mock pasan a `Finalizada` con el calendario y
+ * `cursando` deja de dar `Activo` para los docentes del ejemplo. Solo se falsifica `Date`;
+ * los timers quedan reales para userEvent/waitFor y para el test de debounce, que activa su
+ * propio fake de timers y restaura al terminar.
+ */
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-09-15T12:00:00Z'))
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 beforeEach(async () => {
   resetDataSource()
