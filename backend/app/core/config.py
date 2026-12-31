@@ -20,6 +20,19 @@ from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 DEFAULT_TIMEZONE = "America/Argentina/Buenos_Aires"
 
 
+def _con_driver_psycopg(url: str) -> str:
+    """Neon/Vercel entregan `postgresql://`; en SQLAlchemy 2.0 eso pide psycopg2.
+
+    El proyecto usa psycopg 3, así que el esquema tiene que ser `postgresql+psycopg://`.
+    Se normaliza acá, en el único lugar donde se lee la URL, para que el valor de
+    Vercel sirva sin reescribirlo a mano. Una URL ya correcta queda igual.
+    """
+    for prefijo in ("postgresql://", "postgres://"):
+        if url.startswith(prefijo):
+            return f"postgresql+psycopg://{url[len(prefijo):]}"
+    return url
+
+
 class Settings(BaseSettings):
     """Configuración de la aplicación.
 
@@ -42,9 +55,17 @@ class Settings(BaseSettings):
     timezone: str = DEFAULT_TIMEZONE
 
     # --- Base de datos ------------------------------------------------------
+    # La aplicación usa la URL pooled (Neon/Vercel); Alembic, la directa sin
+    # pooler (`DATABASE_URL_UNPOOLED`), porque el pooler en modo transacción no
+    # admite las operaciones de sesión/migración. Vacía en local: ahí manda
+    # `database_url`, que apunta al contenedor `db`.
     database_url: str = Field(
         default="postgresql+psycopg://techacademy:techacademy@db:5432/techacademy",
-        description="URL SQLAlchemy de la base de datos.",
+        description="URL SQLAlchemy de la base de datos (pooled en producción).",
+    )
+    database_url_unpooled: str = Field(
+        default="",
+        description="URL directa (sin pooler) para migraciones; vacía usa database_url.",
     )
 
     # --- Autenticación ------------------------------------------------------
@@ -106,6 +127,11 @@ class Settings(BaseSettings):
     @classmethod
     def _normalize_app_env(cls, value: str) -> str:
         return value.strip().lower()
+
+    @field_validator("database_url", "database_url_unpooled", mode="after")
+    @classmethod
+    def _normalize_database_url(cls, value: str) -> str:
+        return _con_driver_psycopg(value.strip()) if isinstance(value, str) else value
 
 
 @lru_cache(maxsize=1)

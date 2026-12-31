@@ -36,7 +36,7 @@ jobs:
 
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:18-alpine
         env:
           POSTGRES_USER: techacademy
           POSTGRES_PASSWORD: techacademy
@@ -126,7 +126,7 @@ jobs:
         run: npm run build
 
   migrations:
-    name: Migraciones (Supabase producción)
+    name: Migraciones (Neon producción)
     runs-on: ubuntu-latest
     # D56: se aplica al integrar en `main` y solo si las dos suites pasaron.
     needs: [backend, frontend]
@@ -146,14 +146,16 @@ jobs:
           python-version: '3.12'
 
       # Falla con un mensaje claro en vez de un error de conexión de SQLAlchemy.
+      # El secret lleva la URL directa de Neon (sin `-pooler`): las migraciones no
+      # pueden pasar por el pooler en modo transacción, como sí hace la aplicación.
       - name: Verificar el secret
         run: |
-          if [ -z "$DATABASE_URL" ]; then
-            echo "::error::Falta el secret SUPABASE_DATABASE_URL"
+          if [ -z "$DATABASE_URL_UNPOOLED" ]; then
+            echo "::error::Falta el secret DATABASE_URL_UNPOOLED (URL directa de Neon)"
             exit 1
           fi
         env:
-          DATABASE_URL: ${{ secrets.SUPABASE_DATABASE_URL }}
+          DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_UNPOOLED }}
 
       - name: Instalar dependencias
         run: pip install -e .
@@ -163,6 +165,6 @@ jobs:
       - name: Aplicar migraciones
         run: alembic upgrade head
         env:
-          DATABASE_URL: ${{ secrets.SUPABASE_DATABASE_URL }}
+          DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_UNPOOLED }}
           # `app.core.config` no arranca sin secreto de firma; migrar no firma nada.
           JWT_SECRET_KEY: migraciones-automaticas-no-es-un-secreto-real

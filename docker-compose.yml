@@ -10,13 +10,17 @@ name: techacademyba
 
 services:
   db:
-    image: postgres:16-alpine
+    # Mayor 18, el mismo que Neon en producción. Un volumen creado con PG16 no se
+    # migra solo: hay que recrearlo (`docker compose down -v`) o dump/restore.
+    image: postgres:18-alpine
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-techacademy}
       POSTGRES_USER: ${POSTGRES_USER:-techacademy}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-techacademy}
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      # PG18+: el punto de montaje es /var/lib/postgresql (los datos van en un
+      # subdirectorio por mayor); montar en .../data hace fallar el entrypoint.
+      - postgres_data:/var/lib/postgresql
     ports:
       # Publicado solo en el bucle local: alcanza para psql y para las herramientas del
       # editor, y no expone la base a la red.
